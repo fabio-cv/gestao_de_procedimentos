@@ -13,7 +13,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = FastAPI(debug=settings.debug)
+app = FastAPI(
+    debug=settings.debug,
+    swagger_ui_parameters={"operationsSorter": "method"}
+)
 app.include_router(concurso_router)
 
 logger.info("A iniciar aplicação")

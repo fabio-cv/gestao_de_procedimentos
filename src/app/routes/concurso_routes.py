@@ -1,52 +1,81 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from ..config.database import get_db
-from ..controllers.concurso_controller import create, delete, get_all_concursos, update
+from ..controllers import concurso_controller
+from ..models.concurso_model import TipoProcedimento
 
-router = APIRouter()
+router = APIRouter(tags=["Concursos"])
 
 
 class ConcursoCreate(BaseModel):
     codigo_procedimento: str
     titulo: str
-    tipo_procedimento: str
+    tipo_procedimento: TipoProcedimento
     data_publicacao: date
 
 
 class ConcursoUpdate(BaseModel):
     codigo_procedimento: str
     titulo: str
-    tipo_procedimento: str
+    tipo_procedimento: TipoProcedimento
     data_publicacao: date
 
 
-@router.get("/concursos")
-def get_concursos(db: Session = Depends(get_db)):
-    return get_all_concursos(db)
+class ConcursoRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
+    id_concurso: int
+    codigo_procedimento: str
+    titulo: str
+    tipo_procedimento: TipoProcedimento
+    data_publicacao: date
 
-@router.post("/concursos", status_code=201)
+@router.post("/concursos", status_code=201, response_model=ConcursoRead)
 def criar_concurso(dados: ConcursoCreate, db: Session = Depends(get_db)):
-    return create(db, dados.model_dump())
+    return concurso_controller.criar_concurso(db, dados.model_dump())
+
+@router.get("/concursos/{codigo_procedimento}", response_model=ConcursoRead)
+def buscar_concurso(codigo_procedimento: str, db: Session = Depends(get_db)):
+    concurso = concurso_controller.buscar_concurso(db, codigo_procedimento)
+    if concurso is None:
+        raise HTTPException(
+            status_code=404, 
+            detail="Concurso não encontrado"
+        )
+    return concurso
 
 
-@router.put("/concursos/{codigo_procedimento}")
+@router.get("/concursos", response_model=list[ConcursoRead])
+def buscar_todos_concursos(db: Session = Depends(get_db)):
+    return concurso_controller.buscar_todos_concursos(db)
+
+
+@router.put(
+    "/concursos/{codigo_procedimento}", response_model=ConcursoRead)
 def atualizar_concurso(
     codigo_procedimento: str,
     dados: ConcursoUpdate,
     db: Session = Depends(get_db),
 ):
-    concurso = update(db, codigo_procedimento, dados.model_dump())
+    concurso = concurso_controller.atualizar_concurso(
+        db, codigo_procedimento, dados.model_dump()
+    )
     if concurso is None:
-        raise HTTPException(status_code=404, detail="Concurso não encontrado")
+        raise HTTPException(
+            status_code=404,
+            detail="Concurso não encontrado"
+        )
     return concurso
 
 
 @router.delete("/concursos/{codigo_procedimento}", status_code=204)
 def eliminar_concurso(codigo_procedimento: str, db: Session = Depends(get_db)):
-    if not delete(db, codigo_procedimento):
-        raise HTTPException(status_code=404, detail="Concurso não encontrado")
+    if not concurso_controller.eliminar_concurso(db, codigo_procedimento):
+        raise HTTPException(
+            status_code=404,
+            detail="Concurso não encontrado"
+        )
