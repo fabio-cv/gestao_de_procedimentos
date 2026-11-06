@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from .config import settings
 from .config.database import Base, engine
 from .routes.concurso_routes import router as concurso_router
+from .routes.estado_concurso_routes import router as estado_concurso_router
 
 
 logging.basicConfig(
@@ -17,6 +18,7 @@ app = FastAPI(
     debug=settings.debug,
     swagger_ui_parameters={"operationsSorter": "method"}
 )
+app.include_router(estado_concurso_router)
 app.include_router(concurso_router)
 
 logger.info("A iniciar aplicação")
