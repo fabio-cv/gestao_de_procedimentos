@@ -1,7 +1,16 @@
 from datetime import date, datetime
 from enum import Enum
-from sqlalchemy import Date, DateTime, Enum as SQLAlchemyEnum, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    DDL,
+    Date,
+    Enum as SQLAlchemyEnum,
+    FetchedValue,
+    String,
+    TIMESTAMP,
+    event,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from ..config.database import Base
 
 
@@ -45,14 +54,40 @@ class Concurso(Base):
     )
     
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, 
+        TIMESTAMP,
         nullable=False,
         server_default=func.current_timestamp()
     )
     
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
+        TIMESTAMP,
         nullable=False,
         server_default=func.current_timestamp(),
         onupdate=func.current_timestamp(),
+        server_onupdate=FetchedValue(),
     )
+    anexos: Mapped[list["Anexo"]] = relationship(
+        back_populates="concurso",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    estados: Mapped[list["EstadoConcurso"]] = relationship(
+        back_populates="concurso",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="EstadoConcurso.id_estado",
+    )
+
+    @property
+    def estado_atual(self):
+        return self.estados[-1].tipo_estado if self.estados else None
+
+
+event.listen(
+    Concurso.__table__,
+    "after_create",
+    DDL(
+        "ALTER TABLE concursos MODIFY COLUMN updated_at TIMESTAMP NOT NULL "
+        "DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+    ).execute_if(dialect="mysql"),
+)

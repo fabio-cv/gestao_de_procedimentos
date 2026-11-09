@@ -4,10 +4,15 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..models.anexo_model import Anexo
 from ..models.concurso_model import Concurso
 from ..models.estado_concurso_model import EstadoConcurso, TipoEstado
 
 logger = logging.getLogger(__name__)
+
+
+class EstadoConcursoDuplicadoError(Exception):
+    pass
 
 
 def _estado_com_concurso(
@@ -21,6 +26,17 @@ def _estado_com_concurso(
         "data_ato_publico": estado.data_ato_publico,
         "created_at": estado.created_at,
         "updated_at": estado.updated_at,
+        "anexos": [
+            {
+                "id_anexo": anexo.id_anexo,
+                "id_estado": anexo.id_estado,
+                "nome_anexo": anexo.nome_anexo,
+                "caminho_anexo": anexo.caminho_anexo,
+                "created_at": anexo.created_at,
+                "updated_at": anexo.updated_at,
+            }
+            for anexo in estado.anexos
+        ],
     }
 
 
@@ -28,17 +44,29 @@ def criar_estado_concurso(
     db: Session,
     id_concurso: int,
     tipo_estado: TipoEstado,
-    data_ato_publico: datetime,
+    data_ato_publico: datetime | None,
+    anexos: list[dict[str, object]],
 ) -> dict[str, object] | None:
     try:
         concurso = db.get(Concurso, id_concurso)
         if concurso is None:
             return None
+        estado_existente = db.scalar(
+            select(EstadoConcurso.id_estado).where(
+                EstadoConcurso.id_concurso == id_concurso,
+                EstadoConcurso.tipo_estado == tipo_estado,
+            )
+        )
+        if estado_existente is not None:
+            raise EstadoConcursoDuplicadoError
 
         estado = EstadoConcurso(
             id_concurso=id_concurso,
             tipo_estado=tipo_estado,
             data_ato_publico=data_ato_publico,
+        )
+        estado.anexos.extend(
+            Anexo(id_concurso=id_concurso, **anexo) for anexo in anexos
         )
         db.add(estado)
         db.commit()
@@ -46,14 +74,49 @@ def criar_estado_concurso(
         return _estado_com_concurso(
             estado, concurso.codigo_procedimento, concurso.titulo
         )
+    except EstadoConcursoDuplicadoError:
+        db.rollback()
+        raise
     except Exception:
         db.rollback()
         logger.exception("Erro ao criar estado do concurso")
         raise
 
 
-def buscar_estado_concurso(db: Session, id_concurso: int) -> dict[str, object] | None:
+def atualizar_estado_concurso(
+    db: Session,
+    id_estado: int,
+    anexos: list[dict[str, object]],
+) -> dict[str, object] | None:
     try:
+        estado = db.get(EstadoConcurso, id_estado)
+        if estado is None:
+            return None
+
+        estado.anexos.extend(
+            Anexo(id_concurso=estado.id_concurso, **anexo) for anexo in anexos
+        )
+        estado.updated_at = func.current_timestamp()
+        db.commit()
+        db.refresh(estado)
+        concurso = db.get(Concurso, estado.id_concurso)
+        return _estado_com_concurso(
+            estado, concurso.codigo_procedimento, concurso.titulo
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Erro ao atualizar estado do concurso")
+        raise
+
+
+def buscar_estado_concurso(
+    db: Session, id_concurso: int
+) -> tuple[dict[str, object] | None, bool]:
+    try:
+        concurso = db.get(Concurso, id_concurso)
+        if concurso is None:
+            return None, False
+
         resultado = db.execute(
             select(EstadoConcurso, Concurso.codigo_procedimento, Concurso.titulo)
             .join(Concurso, Concurso.id_concurso == EstadoConcurso.id_concurso)
@@ -62,9 +125,9 @@ def buscar_estado_concurso(db: Session, id_concurso: int) -> dict[str, object] |
             .limit(1)
         ).first()
         if resultado is None:
-            return None
+            return None, True
         estado, codigo_procedimento, titulo = resultado
-        return _estado_com_concurso(estado, codigo_procedimento, titulo)
+        return _estado_com_concurso(estado, codigo_procedimento, titulo), True
     except Exception:
         logger.exception("Erro ao consultar estado do concurso")
         raise
@@ -72,8 +135,11 @@ def buscar_estado_concurso(db: Session, id_concurso: int) -> dict[str, object] |
 
 def buscar_historico_estados_concurso(
     db: Session, id_concurso: int
-) -> list[dict[str, object]]:
+) -> list[dict[str, object]] | None:
     try:
+        if db.get(Concurso, id_concurso) is None:
+            return None
+
         resultados = db.execute(
             select(EstadoConcurso, Concurso.codigo_procedimento, Concurso.titulo)
             .join(Concurso, Concurso.id_concurso == EstadoConcurso.id_concurso)

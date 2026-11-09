@@ -1,15 +1,24 @@
-from datetime import date, datetime
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
 from ..config.database import get_db
 from ..controllers import estado_concurso_controller
-from ..models.concurso_model import TipoProcedimento
+from ..controllers.estado_concurso_controller import EstadoConcursoDuplicadoError
 from ..models.estado_concurso_model import TipoEstado
 
 router = APIRouter(tags=["Estados dos Concursos"])
+
+
+class AnexoRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_anexo: int
+    id_estado: int | None
+    nome_anexo: str
+    caminho_anexo: str
 
 
 class EstadoConcursoRead(BaseModel):
@@ -20,21 +29,33 @@ class EstadoConcursoRead(BaseModel):
     titulo: str
     tipo_estado: TipoEstado
     data_ato_publico: datetime | None
+    created_at: datetime
+    updated_at: datetime
+    anexos: list[AnexoRead] = Field(default_factory=list)
+
+
+class AnexoCreate(BaseModel):
+    nome_anexo: str = Field(min_length=1, max_length=100)
+    caminho_anexo: str = Field(min_length=1, max_length=255)
 
 
 class EstadoConcursoCreate(BaseModel):
     id_concurso: int
     tipo_estado: TipoEstado
-    data_ato_publico: datetime
+    data_ato_publico: datetime | None = None
+    anexos: list[AnexoCreate] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validar_data_ato_publico(self):
+        if self.tipo_estado == TipoEstado.ATO_PUBLICO and self.data_ato_publico is None:
+            raise ValueError("data_ato_publico é obrigatória para o estado Ato Público")
+        if self.tipo_estado != TipoEstado.ATO_PUBLICO and self.data_ato_publico is not None:
+            raise ValueError("data_ato_publico só se aplica ao estado Ato Público")
+        return self
 
 
-class ConcursoPorEstadoRead(BaseModel):
-    codigo_procedimento: str
-    titulo: str
-    tipo_procedimento: TipoProcedimento
-    data_publicacao: date
-    tipo_estado: TipoEstado
-    data_ato_publico: datetime | None
+class EstadoConcursoUpdate(BaseModel):
+    anexos: list[AnexoCreate] = Field(min_length=1)
 
 
 @router.post(
@@ -45,24 +66,54 @@ class ConcursoPorEstadoRead(BaseModel):
 def criar_estado_concurso(
     dados: EstadoConcursoCreate, db: Session = Depends(get_db)
 ):
-    estado = estado_concurso_controller.criar_estado_concurso(
-        db,
-        dados.id_concurso,
-        dados.tipo_estado,
-        dados.data_ato_publico,
-    )
+    try:
+        estado = estado_concurso_controller.criar_estado_concurso(
+            db,
+            dados.id_concurso,
+            dados.tipo_estado,
+            dados.data_ato_publico,
+            [anexo.model_dump() for anexo in dados.anexos],
+        )
+    except EstadoConcursoDuplicadoError:
+        raise HTTPException(
+            status_code=409,
+            detail="Este concurso já possui um registo para esse estado",
+        )
     if estado is None:
         raise HTTPException(status_code=404, detail="Concurso não encontrado")
     return estado
 
 
+@router.put(
+    "/estado_concursos/{id_estado}",
+    response_model=EstadoConcursoRead,
+)
+def atualizar_estado_concurso(
+    id_estado: int,
+    dados: EstadoConcursoUpdate,
+    db: Session = Depends(get_db),
+):
+    estado = estado_concurso_controller.atualizar_estado_concurso(
+        db,
+        id_estado,
+        [anexo.model_dump() for anexo in dados.anexos],
+    )
+    if estado is None:
+        raise HTTPException(status_code=404, detail="Estado do concurso não encontrado")
+    return estado
+
+
 @router.get("/estado_concursos/{id_concurso}", response_model=EstadoConcursoRead)
 def buscar_estado_concurso(id_concurso: int, db: Session = Depends(get_db)):
-    estado = estado_concurso_controller.buscar_estado_concurso(db, id_concurso)
+    estado, concurso_existe = estado_concurso_controller.buscar_estado_concurso(
+        db, id_concurso
+    )
+    if not concurso_existe:
+        raise HTTPException(status_code=404, detail="Concurso não encontrado")
     if estado is None:
         raise HTTPException(
             status_code=404,
-            detail="Estado do concurso não encontrado"
+            detail="O concurso existe, mas ainda não tem estados registados",
         )
     return estado
 
@@ -73,22 +124,15 @@ def buscar_todos_estados_concursos(db: Session = Depends(get_db)):
 
 
 @router.get(
-    "/concursos/estado",
-    response_model=list[ConcursoPorEstadoRead],
-)
-def buscar_concursos_por_estado(
-    tipo_estado: TipoEstado, db: Session = Depends(get_db)
-):
-    return estado_concurso_controller.buscar_concursos_por_estado(db, tipo_estado)
-
-
-@router.get(
     "/estado_concursos/{id_concurso}/historico",
     response_model=list[EstadoConcursoRead],
 )
 def buscar_historico_estados_concurso(
     id_concurso: int, db: Session = Depends(get_db)
 ):
-    return estado_concurso_controller.buscar_historico_estados_concurso(
+    historico = estado_concurso_controller.buscar_historico_estados_concurso(
         db, id_concurso
     )
+    if historico is None:
+        raise HTTPException(status_code=404, detail="Concurso não encontrado")
+    return historico

@@ -1,26 +1,42 @@
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from ..config.database import get_db
-from ..controllers import concurso_controller
+from ..controllers import concurso_controller, estado_concurso_controller
 from ..models.concurso_model import TipoProcedimento
+from ..models.estado_concurso_model import TipoEstado
 
 router = APIRouter(tags=["Concursos"])
 
 
+class AnexoCreate(BaseModel):
+    nome_anexo: str = Field(min_length=1, max_length=100)
+    caminho_anexo: str = Field(min_length=1, max_length=255)
+
+
+class AnexoRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_anexo: int
+    id_estado: int | None
+    nome_anexo: str
+    caminho_anexo: str
+
+
 class ConcursoCreate(BaseModel):
-    codigo_procedimento: str
-    titulo: str
+    codigo_procedimento: str = Field(min_length=1, max_length=30)
+    titulo: str = Field(min_length=1, max_length=255)
     tipo_procedimento: TipoProcedimento
     data_publicacao: date
+    anexos: list[AnexoCreate] = Field(default_factory=list)
 
 
 class ConcursoUpdate(BaseModel):
-    codigo_procedimento: str
-    titulo: str
+    codigo_procedimento: str = Field(min_length=1, max_length=30)
+    titulo: str = Field(min_length=1, max_length=255)
     tipo_procedimento: TipoProcedimento
     data_publicacao: date
 
@@ -33,10 +49,36 @@ class ConcursoRead(BaseModel):
     titulo: str
     tipo_procedimento: TipoProcedimento
     data_publicacao: date
+    estado_atual: TipoEstado | None
+    anexos: list[AnexoRead] = Field(default_factory=list)
 
-@router.post("/concursos", status_code=201, response_model=ConcursoRead)
+
+class ConcursoPorEstadoRead(BaseModel):
+    codigo_procedimento: str
+    titulo: str
+    tipo_procedimento: TipoProcedimento
+    data_publicacao: date
+    tipo_estado: TipoEstado
+    data_ato_publico: datetime | None
+
+
+@router.post("/concursos",
+             status_code=201,
+             response_model=ConcursoRead
+            )
 def criar_concurso(dados: ConcursoCreate, db: Session = Depends(get_db)):
     return concurso_controller.criar_concurso(db, dados.model_dump())
+
+
+@router.get(
+    "/concursos/estado",
+    response_model=list[ConcursoPorEstadoRead],
+)
+def buscar_concursos_por_estado(
+    tipo_estado: TipoEstado, db: Session = Depends(get_db)
+):
+    return estado_concurso_controller.buscar_concursos_por_estado(db, tipo_estado)
+
 
 @router.get("/concursos/{codigo_procedimento}", response_model=ConcursoRead)
 def buscar_concurso(codigo_procedimento: str, db: Session = Depends(get_db)):

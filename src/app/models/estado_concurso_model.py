@@ -1,8 +1,18 @@
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import DateTime, Enum as SQLAlchemyEnum, ForeignKey, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    DDL,
+    DateTime,
+    Enum as SQLAlchemyEnum,
+    FetchedValue,
+    ForeignKey,
+    TIMESTAMP,
+    UniqueConstraint,
+    event,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..config.database import Base
 
@@ -16,6 +26,11 @@ class TipoEstado(str, Enum):
 
 class EstadoConcurso(Base):
     __tablename__ = "estado_concursos"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_concurso", "tipo_estado", name="uq_estado_concurso_tipo"
+        ),
+    )
 
     id_estado: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     id_concurso: Mapped[int] = mapped_column(
@@ -33,11 +48,26 @@ class EstadoConcurso(Base):
         DateTime, nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, server_default=func.current_timestamp()
+        TIMESTAMP, nullable=False, server_default=func.current_timestamp()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
+        TIMESTAMP,
         nullable=False,
         server_default=func.current_timestamp(),
         onupdate=func.current_timestamp(),
+        server_onupdate=FetchedValue(),
     )
+    concurso: Mapped["Concurso"] = relationship(back_populates="estados")
+    anexos: Mapped[list["Anexo"]] = relationship(
+        back_populates="estado", passive_deletes=True
+    )
+
+
+event.listen(
+    EstadoConcurso.__table__,
+    "after_create",
+    DDL(
+        "ALTER TABLE estado_concursos MODIFY COLUMN updated_at TIMESTAMP NOT NULL "
+        "DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+    ).execute_if(dialect="mysql"),
+)

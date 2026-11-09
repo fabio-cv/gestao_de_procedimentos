@@ -1,17 +1,31 @@
 import logging
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from ..models.anexo_model import Anexo
 from ..models.concurso_model import Concurso
+from ..models.estado_concurso_model import EstadoConcurso, TipoEstado
 
 logger = logging.getLogger(__name__)
 
 
 def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
+    anexos = dados.pop("anexos", [])
     concurso = Concurso(**dados)
     try:
         db.add(concurso)
+        db.flush()
+        estado_inicial = EstadoConcurso(
+            tipo_estado=TipoEstado.INICIAL,
+            data_ato_publico=None,
+        )
+        concurso.estados.append(estado_inicial)
+        db.flush()
+        estado_inicial.anexos.extend(
+            Anexo(id_concurso=concurso.id_concurso, **anexo)
+            for anexo in anexos
+        )
         db.commit()
         db.refresh(concurso)
         return concurso
@@ -23,7 +37,12 @@ def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
 
 def buscar_todos_concursos(db: Session) -> list[Concurso]:
     try:
-        return list(db.scalars(select(Concurso).order_by(Concurso.id_concurso)))
+        consulta = (
+            select(Concurso)
+            .options(selectinload(Concurso.estados))
+            .order_by(Concurso.id_concurso)
+        )
+        return list(db.scalars(consulta))
     except Exception:
         logger.exception("Erro ao consultar concursos")
         raise
@@ -34,9 +53,9 @@ def buscar_concurso(
 ) -> Concurso | None:
     try:
         return db.scalar(
-            select(Concurso).where(
-                Concurso.codigo_procedimento == codigo_procedimento
-            )
+            select(Concurso)
+            .options(selectinload(Concurso.estados))
+            .where(Concurso.codigo_procedimento == codigo_procedimento)
         )
     except Exception:
         logger.exception("Erro ao consultar concurso pelo código do procedimento")
