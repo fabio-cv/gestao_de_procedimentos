@@ -7,6 +7,7 @@ from pathlib import Path
 # do módulo nunca se conecte ao banco de dados 
 # configurado pelo desenvolvedor durante a execução de testes.
 os.environ["DB_URL"] = "sqlite+pysqlite:///:memory:"
+os.environ["DEBUG"] = "false"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
