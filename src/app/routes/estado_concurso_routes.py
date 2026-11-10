@@ -15,8 +15,6 @@ router = APIRouter(tags=["Estados dos Concursos"])
 class AnexoRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id_anexo: int
-    id_estado: int | None
     nome_anexo: str
     caminho_anexo: str
 
@@ -29,8 +27,6 @@ class EstadoConcursoRead(BaseModel):
     titulo: str
     tipo_estado: TipoEstado
     data_ato_publico: datetime | None
-    created_at: datetime
-    updated_at: datetime
     anexos: list[AnexoRead] = Field(default_factory=list)
 
 
