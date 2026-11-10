@@ -1,67 +1,105 @@
 import logging
 
-from sqlalchemy import MetaData, Table, delete as sql_delete, insert, text, update as sql_update
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from ..models.anexo_model import Anexo
+from ..models.concurso_model import Concurso
+from ..models.estado_concurso_model import EstadoConcurso, TipoEstado
 
 logger = logging.getLogger(__name__)
 
-def create(db: Session, dados: dict[str, object]):
+
+def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
+    anexos = dados.pop("anexos", [])
+    concurso = Concurso(**dados)
     try:
-        concursos = Table("concursos", MetaData(), autoload_with=db.get_bind())
-        result = db.execute(insert(concursos).values(**dados))
+        db.add(concurso)
+        db.flush()
+        estado_inicial = EstadoConcurso(
+            tipo_estado=TipoEstado.INICIAL,
+            data_ato_publico=None,
+        )
+        concurso.estados.append(estado_inicial)
+        db.flush()
+        estado_inicial.anexos.extend(
+            Anexo(id_concurso=concurso.id_concurso, **anexo)
+            for anexo in anexos
+        )
         db.commit()
-        return {"primary_key": list(result.inserted_primary_key)}
+        db.refresh(concurso)
+        return concurso
     except Exception:
         db.rollback()
         logger.exception("Erro ao criar concurso")
         raise
 
 
-def get_all_concursos(db: Session):
+def buscar_todos_concursos(db: Session) -> list[Concurso]:
     try:
-        result = db.execute(text("SELECT * FROM concursos"))
-        return [dict(row) for row in result.mappings()]
+        consulta = (
+            select(Concurso)
+            .options(selectinload(Concurso.estados))
+            .order_by(Concurso.id_concurso)
+        )
+        return list(db.scalars(consulta))
     except Exception:
         logger.exception("Erro ao consultar concursos")
         raise
 
 
-def update(db: Session, codigo_procedimento: str, dados: dict[str, object]):
+def buscar_concurso(
+    db: Session, codigo_procedimento: str
+) -> Concurso | None:
     try:
-        concursos = Table("concursos", MetaData(), autoload_with=db.get_bind())
-        result = db.execute(
-            sql_update(concursos)
-            .where(concursos.c.codigo_procedimento == codigo_procedimento)
-            .values(**dados)
+        return db.scalar(
+            select(Concurso)
+            .options(selectinload(Concurso.estados))
+            .where(Concurso.codigo_procedimento == codigo_procedimento)
         )
-        if result.rowcount == 0:
-            db.rollback()
+    except Exception:
+        logger.exception("Erro ao consultar concurso pelo código do procedimento")
+        raise
+
+
+def atualizar_concurso(
+    db: Session, codigo_procedimento: str, dados: dict[str, object]
+) -> Concurso | None:
+    try:
+        concurso = db.scalar(
+            select(Concurso).where(
+                Concurso.codigo_procedimento == codigo_procedimento
+            )
+        )
+        if concurso is None:
             return None
+
+        for campo, valor in dados.items():
+            setattr(concurso, campo, valor)
+
         db.commit()
-        return {"message": "Concurso atualizado com sucesso"}
+        db.refresh(concurso)
+        return concurso
     except Exception:
         db.rollback()
         logger.exception("Erro ao atualizar concurso")
         raise
 
 
-def delete(db: Session, codigo_procedimento: str):
+def eliminar_concurso(db: Session, codigo_procedimento: str) -> bool:
     try:
-        concursos = Table("concursos", MetaData(), autoload_with=db.get_bind())
-        result = db.execute(
-            sql_delete(concursos).where(
-                concursos.c.codigo_procedimento == codigo_procedimento
+        concurso = db.scalar(
+            select(Concurso).where(
+                Concurso.codigo_procedimento == codigo_procedimento
             )
         )
-        if result.rowcount == 0:
-            db.rollback()
+        if concurso is None:
             return False
+
+        db.delete(concurso)
         db.commit()
         return True
     except Exception:
         db.rollback()
         logger.exception("Erro ao eliminar concurso")
         raise
-
-
-
