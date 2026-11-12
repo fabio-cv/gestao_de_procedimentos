@@ -8,6 +8,7 @@ from .config.settings import settings
 from .config.database import Base, engine
 from .routes.concurso_routes import router as concurso_router
 from .routes.estado_concurso_routes import router as estado_concurso_router
+from fastapi.middleware.cors import CORSMiddleware
 
 
 logging.basicConfig(
@@ -19,6 +20,19 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     debug=settings.debug,
     swagger_ui_parameters={"operationsSorter": "method"}
+)
+
+
+origins = [
+    "http://localhost:3000",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -66,6 +80,9 @@ async def tratar_erro_integridade(request: Request, exc: IntegrityError):
 @app.exception_handler(DataError)
 async def tratar_erro_dados(request: Request, exc: DataError):
     return _erro_integridade(exc)
+
+
+
 
 
 app.include_router(estado_concurso_router)
