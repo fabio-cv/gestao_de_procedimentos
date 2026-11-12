@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError, IntegrityError
 
-from .config import settings
+from .config.settings import settings
 from .config.database import Base, engine
 from .routes.concurso_routes import router as concurso_router
 from .routes.estado_concurso_routes import router as estado_concurso_router
