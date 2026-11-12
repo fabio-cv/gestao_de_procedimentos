@@ -6,12 +6,31 @@ from sqlalchemy.orm import Session, selectinload
 from ..models.anexo_model import Anexo
 from ..models.concurso_model import Concurso
 from ..models.estado_concurso_model import EstadoConcurso, TipoEstado
+from ..utils.codigo_proc_padrao import padronizar_codigo_procedimento
 
 logger = logging.getLogger(__name__)
 
 
 def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
     anexos = dados.pop("anexos", [])
+    tipo_procedimento = dados["tipo_procedimento"]
+    codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
+    prefixo = codigo_procedimento.rsplit("-", 1)[0]
+    codigos_usados = {
+        codigo
+        for (codigo,) in db.execute(
+            select(Concurso.codigo_procedimento).where(
+                Concurso.codigo_procedimento.like(f"{prefixo}-%")
+            )
+        )
+    }
+    if len(codigos_usados) >= 999:
+        raise ValueError("Não há códigos disponíveis para este tipo e ano.")
+
+    while codigo_procedimento in codigos_usados:
+        codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
+    dados["codigo_procedimento"] = codigo_procedimento
+
     concurso = Concurso(**dados)
     try:
         db.add(concurso)
