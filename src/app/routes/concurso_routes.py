@@ -25,6 +25,7 @@ class AnexoRead(BaseModel):
 
 
 class ConcursoCreate(BaseModel):
+    codigo_procedimento: str = Field(min_length=1, max_length=30)
     titulo: str = Field(min_length=1, max_length=255)
     tipo_procedimento: TipoProcedimento
     data_publicacao: date

@@ -14,7 +14,10 @@ logger = logging.getLogger(__name__)
 def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
     anexos = dados.pop("anexos", [])
     tipo_procedimento = dados["tipo_procedimento"]
-    codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
+    codigo_procedimento = dados.get("codigo_procedimento")
+    codigo_informado = bool(codigo_procedimento)
+    if not codigo_informado:
+        codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
     prefixo = codigo_procedimento.rsplit("-", 1)[0]
     codigos_usados = {
         codigo
@@ -27,6 +30,8 @@ def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
     if len(codigos_usados) >= 999:
         raise ValueError("Não há códigos disponíveis para este tipo e ano.")
 
+    if codigo_informado and codigo_procedimento in codigos_usados:
+        raise ValueError("JÃ¡ existe um concurso com este cÃ³digo de procedimento.")
     while codigo_procedimento in codigos_usados:
         codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
     dados["codigo_procedimento"] = codigo_procedimento
