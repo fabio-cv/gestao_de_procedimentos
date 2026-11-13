@@ -60,6 +60,13 @@ class ConcursoPorEstadoRead(BaseModel):
     data_ato_publico: datetime | None
 
 
+class ProcedureSummary(BaseModel):
+    inicial: int
+    atoPublico: int
+    analisePropostas: int
+    adjudicacao: int
+
+
 @router.post("/concursos",
              status_code=201,
              response_model=ConcursoRead
@@ -76,6 +83,11 @@ def buscar_concursos_por_estado(
     tipo_estado: TipoEstado, db: Session = Depends(get_db)
 ):
     return estado_concurso_controller.buscar_concursos_por_estado(db, tipo_estado)
+
+
+@router.get("/concursos/estados/count", response_model=ProcedureSummary)
+def contar_concursos_por_estado(db: Session = Depends(get_db)):
+    return estado_concurso_controller.contar_concursos_por_estado(db)
 
 
 @router.get("/concursos/{codigo_procedimento}", response_model=ConcursoRead)
