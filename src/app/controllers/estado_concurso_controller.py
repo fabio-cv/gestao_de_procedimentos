@@ -195,6 +195,42 @@ def buscar_concursos_por_estado(
         logger.exception("Erro ao consultar concursos pelo estado atual")
         raise
 
+#retorna o estado atual de todos os concursos. se conucurso passar do estado inicial 
+#por exemplo, ele não vai aparecer com estado inicial.
+#base de dados reegista os 4 estados de um consurso, mas o estado atual é o último estado registrado.
+def contar_concursos_por_estado(db: Session) -> dict[str, int]:
+    try:
+        ultimo_estado = (
+            select(
+                EstadoConcurso.id_concurso,
+                func.max(EstadoConcurso.id_estado).label("id_estado"),
+            )
+            .group_by(EstadoConcurso.id_concurso)
+            .subquery()
+        )
+        contagens = db.execute(
+            select(EstadoConcurso.tipo_estado, func.count())
+            .join(
+                ultimo_estado,
+                EstadoConcurso.id_estado == ultimo_estado.c.id_estado,
+            )
+            .group_by(EstadoConcurso.tipo_estado)
+        )
+        nomes = {
+            TipoEstado.INICIAL: "inicial",
+            TipoEstado.ATO_PUBLICO: "atoPublico",
+            TipoEstado.ANALISE_PROPOSTAS: "analisePropostas",
+            TipoEstado.ADJUDICACAO: "adjudicacao",
+        }
+        resultado = {nome: 0 for nome in nomes.values()}
+        resultado.update(
+            {nomes[estado]: quantidade for estado, quantidade in contagens}
+        )
+        return resultado
+    except Exception:
+        logger.exception("Erro ao contar concursos pelo estado atual")
+        raise
+
 
 def buscar_todos_estados_concursos(db: Session) -> list[dict[str, object]]:
     try:
