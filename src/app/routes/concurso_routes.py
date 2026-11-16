@@ -33,7 +33,6 @@ class ConcursoCreate(BaseModel):
 
 
 class ConcursoUpdate(BaseModel):
-    codigo_procedimento: str = Field(min_length=1, max_length=30)
     titulo: str = Field(min_length=1, max_length=255)
     tipo_procedimento: TipoProcedimento
     data_publicacao: date
@@ -72,7 +71,10 @@ class ProcedureSummary(BaseModel):
              response_model=ConcursoRead
             )
 def criar_concurso(dados: ConcursoCreate, db: Session = Depends(get_db)):
-    return concurso_controller.criar_concurso(db, dados.model_dump())
+    try:
+        return concurso_controller.criar_concurso(db, dados.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get(
