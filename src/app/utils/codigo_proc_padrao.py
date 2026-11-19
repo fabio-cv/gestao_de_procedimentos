@@ -1,4 +1,4 @@
-﻿import secrets
+import secrets
 from enum import Enum
 from datetime import date
 

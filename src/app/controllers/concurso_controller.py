@@ -1,6 +1,6 @@
-﻿import logging
+import logging
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models.anexo_model import Anexo
@@ -28,10 +28,10 @@ def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
         )
     }
     if len(codigos_usados) >= 999:
-        raise ValueError("NÃ£o hÃ¡ cÃ³digos disponÃ­veis para este tipo e ano.")
+        raise ValueError("Não há códigos disponíveis para este tipo e ano.")
 
     if codigo_informado and codigo_procedimento in codigos_usados:
-        raise ValueError("J\u00e1 existe um concurso com este c\u00f3digo de procedimento.")
+        raise ValueError("Já existe um concurso com este código de procedimento.")
     while codigo_procedimento in codigos_usados:
         codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
     dados["codigo_procedimento"] = codigo_procedimento
@@ -61,16 +61,27 @@ def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
 
 def buscar_todos_concursos(
     db: Session, limit: int = 100, offset: int = 0
-) -> list[Concurso]:
+) -> dict[str, object]:
     try:
+        total = db.scalar(select(func.count()).select_from(Concurso)) or 0
         consulta = (
             select(Concurso)
             .options(selectinload(Concurso.estados))
             .order_by(Concurso.data_publicacao.desc(), Concurso.id_concurso.desc())
-            .limit(limit)
+            .limit(limit + 1)
             .offset(offset)
         )
-        return list(db.scalars(consulta))
+        resultados = list(db.scalars(consulta))
+        has_next = len(resultados) > limit
+        items = resultados[:limit]
+        return {
+            "items": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "has_next": has_next,
+            "next_offset": offset + limit if has_next else None,
+        }
     except Exception:
         logger.exception("Erro ao consultar concursos")
         raise
@@ -86,7 +97,7 @@ def buscar_concurso(
             .where(Concurso.codigo_procedimento == codigo_procedimento)
         )
     except Exception:
-        logger.exception("Erro ao consultar concurso pelo cÃ³digo do procedimento")
+        logger.exception("Erro ao consultar concurso pelo código do procedimento")
         raise
 
 

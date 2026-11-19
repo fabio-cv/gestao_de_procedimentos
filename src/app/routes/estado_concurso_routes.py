@@ -8,7 +8,7 @@ from ..config.database import get_db
 from ..controllers import estado_concurso_controller
 from ..controllers.estado_concurso_controller import EstadoConcursoDuplicadoError
 from ..models.estado_concurso_model import TipoEstado
-from ..utils.validators import validar_caminho_anexo
+from ..utils.validador_anexos import validar_caminho_anexo
 
 router = APIRouter(tags=["Estados dos Concursos"])
 
