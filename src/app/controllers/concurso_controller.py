@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -28,10 +28,10 @@ def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
         )
     }
     if len(codigos_usados) >= 999:
-        raise ValueError("Não há códigos disponíveis para este tipo e ano.")
+        raise ValueError("NÃ£o hÃ¡ cÃ³digos disponÃ­veis para este tipo e ano.")
 
     if codigo_informado and codigo_procedimento in codigos_usados:
-        raise ValueError("JÃ¡ existe um concurso com este cÃ³digo de procedimento.")
+        raise ValueError("J\u00e1 existe um concurso com este c\u00f3digo de procedimento.")
     while codigo_procedimento in codigos_usados:
         codigo_procedimento = padronizar_codigo_procedimento(tipo_procedimento)
     dados["codigo_procedimento"] = codigo_procedimento
@@ -59,12 +59,16 @@ def criar_concurso(db: Session, dados: dict[str, object]) -> Concurso:
         raise
 
 
-def buscar_todos_concursos(db: Session) -> list[Concurso]:
+def buscar_todos_concursos(
+    db: Session, limit: int = 100, offset: int = 0
+) -> list[Concurso]:
     try:
         consulta = (
             select(Concurso)
             .options(selectinload(Concurso.estados))
-            .order_by(Concurso.id_concurso)
+            .order_by(Concurso.data_publicacao.desc(), Concurso.id_concurso.desc())
+            .limit(limit)
+            .offset(offset)
         )
         return list(db.scalars(consulta))
     except Exception:
@@ -82,7 +86,7 @@ def buscar_concurso(
             .where(Concurso.codigo_procedimento == codigo_procedimento)
         )
     except Exception:
-        logger.exception("Erro ao consultar concurso pelo código do procedimento")
+        logger.exception("Erro ao consultar concurso pelo cÃ³digo do procedimento")
         raise
 
 

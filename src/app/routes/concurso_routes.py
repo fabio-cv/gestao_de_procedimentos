@@ -1,13 +1,14 @@
-from datetime import date, datetime
+﻿from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ..config.database import get_db
 from ..controllers import concurso_controller, estado_concurso_controller
 from ..models.concurso_model import TipoProcedimento
 from ..models.estado_concurso_model import TipoEstado
+from ..utils.validators import validar_caminho_anexo
 
 router = APIRouter(tags=["Concursos"])
 
@@ -15,6 +16,11 @@ router = APIRouter(tags=["Concursos"])
 class AnexoCreate(BaseModel):
     nome_anexo: str = Field(min_length=1, max_length=100)
     caminho_anexo: str = Field(min_length=1, max_length=255)
+
+    @field_validator("caminho_anexo")
+    @classmethod
+    def validar_caminho(cls, valor: str) -> str:
+        return validar_caminho_anexo(valor)
 
 
 class AnexoRead(BaseModel):
@@ -87,6 +93,7 @@ def buscar_concursos_por_estado(
     return estado_concurso_controller.buscar_concursos_por_estado(db, tipo_estado)
 
 
+# contar concursos por estado
 @router.get("/concursos/estados/count", response_model=ProcedureSummary)
 def contar_concursos_por_estado(db: Session = Depends(get_db)):
     return estado_concurso_controller.contar_concursos_por_estado(db)
@@ -98,14 +105,18 @@ def buscar_concurso(codigo_procedimento: str, db: Session = Depends(get_db)):
     if concurso is None:
         raise HTTPException(
             status_code=404, 
-            detail="Concurso não encontrado"
+            detail="Concurso n\u00e3o encontrado"
         )
     return concurso
 
 
 @router.get("/concursos", response_model=list[ConcursoRead])
-def buscar_todos_concursos(db: Session = Depends(get_db)):
-    return concurso_controller.buscar_todos_concursos(db)
+def buscar_todos_concursos(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return concurso_controller.buscar_todos_concursos(db, limit, offset)
 
 
 @router.put(
@@ -121,7 +132,7 @@ def atualizar_concurso(
     if concurso is None:
         raise HTTPException(
             status_code=404,
-            detail="Concurso não encontrado"
+            detail="Concurso n\u00e3o encontrado"
         )
     return concurso
 
@@ -131,5 +142,5 @@ def eliminar_concurso(codigo_procedimento: str, db: Session = Depends(get_db)):
     if not concurso_controller.eliminar_concurso(db, codigo_procedimento):
         raise HTTPException(
             status_code=404,
-            detail="Concurso não encontrado"
+            detail="Concurso n\u00e3o encontrado"
         )
