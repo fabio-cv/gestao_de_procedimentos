@@ -1,13 +1,14 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from ..config.database import get_db
 from ..controllers import estado_concurso_controller
 from ..controllers.estado_concurso_controller import EstadoConcursoDuplicadoError
 from ..models.estado_concurso_model import TipoEstado
+from ..utils.validador_anexos import validar_caminho_anexo
 
 router = APIRouter(tags=["Estados dos Concursos"])
 
@@ -34,6 +35,11 @@ class AnexoCreate(BaseModel):
     nome_anexo: str = Field(min_length=1, max_length=100)
     caminho_anexo: str = Field(min_length=1, max_length=255)
 
+    @field_validator("caminho_anexo")
+    @classmethod
+    def validar_caminho(cls, valor: str) -> str:
+        return validar_caminho_anexo(valor)
+
 
 class EstadoConcursoCreate(BaseModel):
     id_concurso: int
@@ -59,7 +65,7 @@ class EstadoConcursoUpdate(BaseModel):
     status_code=201,
     response_model=EstadoConcursoRead,
 )
-def criar_estado_concurso(
+def adicionar_estado_ao_concurso(
     dados: EstadoConcursoCreate, db: Session = Depends(get_db)
 ):
     try:

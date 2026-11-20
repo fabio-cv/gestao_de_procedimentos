@@ -4,7 +4,10 @@ import pytest
 from pydantic import ValidationError
 
 from app.routes.concurso_routes import AnexoCreate, ConcursoCreate, ConcursoUpdate
-from app.routes.estado_concurso_routes import EstadoConcursoCreate
+from app.routes.estado_concurso_routes import (
+    AnexoCreate as AnexoEstadoCreate,
+    EstadoConcursoCreate,
+)
 
 
 @pytest.fixture
@@ -49,6 +52,34 @@ def test_anexo_rejeita_campos_vazios_ou_acima_do_limite(campo, valor):
 
     with pytest.raises(ValidationError):
         AnexoCreate.model_validate({**dados, campo: valor})
+
+
+@pytest.mark.parametrize(
+    "caminho",
+    [
+        "../segredo.pdf",
+        "/docs/../segredo.pdf",
+        "/docs/%2e%2e/segredo.pdf",
+        r"..\segredo.pdf",
+        "https://outro-dominio.example/ficheiro.pdf",
+        "//outro-dominio.example/ficheiro.pdf",
+    ],
+)
+def test_anexos_rejeitam_travessia_e_urls_externas(caminho):
+    dados = {"nome_anexo": "Edital", "caminho_anexo": caminho}
+
+    with pytest.raises(ValidationError):
+        AnexoCreate.model_validate(dados)
+    with pytest.raises(ValidationError):
+        AnexoEstadoCreate.model_validate(dados)
+
+
+def test_anexo_aceita_caminho_interno():
+    anexo = AnexoCreate.model_validate(
+        {"nome_anexo": "Edital", "caminho_anexo": "/docs/edital.pdf"}
+    )
+
+    assert anexo.caminho_anexo == "/docs/edital.pdf"
 
 
 def test_enums_rejeitam_valores_desconhecidos(concurso_valido):

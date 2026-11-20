@@ -1,13 +1,14 @@
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ..config.database import get_db
 from ..controllers import concurso_controller, estado_concurso_controller
 from ..models.concurso_model import TipoProcedimento
 from ..models.estado_concurso_model import TipoEstado
+from ..utils.validador_anexos import validar_caminho_anexo
 
 router = APIRouter(tags=["Concursos"])
 
@@ -15,6 +16,11 @@ router = APIRouter(tags=["Concursos"])
 class AnexoCreate(BaseModel):
     nome_anexo: str = Field(min_length=1, max_length=100)
     caminho_anexo: str = Field(min_length=1, max_length=255)
+
+    @field_validator("caminho_anexo")
+    @classmethod
+    def validar_caminho(cls, valor: str) -> str:
+        return validar_caminho_anexo(valor)
 
 
 class AnexoRead(BaseModel):
@@ -25,7 +31,7 @@ class AnexoRead(BaseModel):
 
 
 class ConcursoCreate(BaseModel):
-    codigo_procedimento: str = Field(min_length=1, max_length=30)
+    codigo_procedimento: str | None = Field(default=None, min_length=1, max_length=30)
     titulo: str = Field(min_length=1, max_length=255)
     tipo_procedimento: TipoProcedimento
     data_publicacao: date
@@ -33,7 +39,6 @@ class ConcursoCreate(BaseModel):
 
 
 class ConcursoUpdate(BaseModel):
-    codigo_procedimento: str = Field(min_length=1, max_length=30)
     titulo: str = Field(min_length=1, max_length=255)
     tipo_procedimento: TipoProcedimento
     data_publicacao: date
@@ -67,12 +72,24 @@ class ProcedureSummary(BaseModel):
     adjudicacao: int
 
 
+class ConcursoPage(BaseModel):
+    items: list[ConcursoRead]
+    total: int
+    limit: int
+    offset: int
+    has_next: bool
+    next_offset: int | None
+
+
 @router.post("/concursos",
              status_code=201,
              response_model=ConcursoRead
             )
 def criar_concurso(dados: ConcursoCreate, db: Session = Depends(get_db)):
-    return concurso_controller.criar_concurso(db, dados.model_dump())
+    try:
+        return concurso_controller.criar_concurso(db, dados.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get(
@@ -85,6 +102,7 @@ def buscar_concursos_por_estado(
     return estado_concurso_controller.buscar_concursos_por_estado(db, tipo_estado)
 
 
+# contar concursos por estado
 @router.get("/concursos/estados/count", response_model=ProcedureSummary)
 def contar_concursos_por_estado(db: Session = Depends(get_db)):
     return estado_concurso_controller.contar_concursos_por_estado(db)
@@ -101,9 +119,13 @@ def buscar_concurso(codigo_procedimento: str, db: Session = Depends(get_db)):
     return concurso
 
 
-@router.get("/concursos", response_model=list[ConcursoRead])
-def buscar_todos_concursos(db: Session = Depends(get_db)):
-    return concurso_controller.buscar_todos_concursos(db)
+@router.get("/concursos", response_model=ConcursoPage)
+def buscar_todos_concursos(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return concurso_controller.buscar_todos_concursos(db, limit, offset)
 
 
 @router.put(

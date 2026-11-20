@@ -197,7 +197,7 @@ def buscar_concursos_por_estado(
 
 #retorna o estado atual de todos os concursos. se conucurso passar do estado inicial 
 #por exemplo, ele não vai aparecer com estado inicial.
-#base de dados reegista os 4 estados de um consurso, mas o estado atual é o último estado registrado.
+#ex: base de dados reegista 4 estados de um consurso, mas o estado atual é o último estado registrado.
 def contar_concursos_por_estado(db: Session) -> dict[str, int]:
     try:
         ultimo_estado = (
