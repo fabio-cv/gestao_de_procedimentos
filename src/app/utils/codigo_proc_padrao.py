@@ -24,5 +24,5 @@ def padronizar_codigo_procedimento(tipo_procedimento: str | Enum) -> str:
         raise ValueError(f"Tipo de procedimento inválido: {tipo!r}") from None
 
     ano_atual = date.today().year
-    numero = secrets.randbelow(999) + 1
+    numero = secrets.randbelow(999) + 1 
     return f"{codigo_tipo}-{ano_atual % 100:02d}-{numero}"
