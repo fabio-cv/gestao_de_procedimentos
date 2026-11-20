@@ -1,0 +1,66 @@
+enum "tipo_procedimento_Concurso Público_Ajuste Direto_Concurso Restrito_t" {
+	"Concurso Público"
+	"Ajuste Direto"
+	"Concurso Restrito"
+}
+
+enum "tipo_estado_Inicial_Ato Público_Análise de Propostas_Adjudicação_t" {
+	Inicial
+	"Ato Público"
+	"Análise de Propostas"
+	"Adjudicação"
+}
+
+enum role_admin_t {
+	admin
+}
+
+Table concursos [headercolor: #175e7a] {
+	id_concurso integer [ pk, increment, not null ]
+	codigo_procedimento varchar(20) [ not null, unique ]
+	titulo varchar(100) [ not null ]
+	tipo_procedimento "tipo_procedimento_Concurso Público_Ajuste Direto_Concurso Restrito_t" [ not null ]
+	data_publicacao date [ not null ]
+	created_at timestamp [ not null, default: CURRENT_TIMESTAMP ]
+	updated_at timestamp [ not null, default: CURRENT_TIMESTAMP ]
+}
+
+Table estado_concursos [headercolor: #175e7a] {
+	id_estado integer [ pk, increment, not null ]
+	id_concurso integer [ not null ]
+	tipo_estado "tipo_estado_Inicial_Ato Público_Análise de Propostas_Adjudicação_t" [ not null ]
+	data_ato_publico datetime [ not null ]
+	created_at timestamp [ not null, default: CURRENT_TIMESTAMP ]
+	updated_at timestamp [ not null, default: CURRENT_TIMESTAMP ]
+}
+
+Table anexos [headercolor: #175e7a] {
+	id_anexo integer [ pk, increment, not null ]
+	id_concurso integer [ not null ]
+	id_estado integer [ not null ]
+	nome_anexo varchar(100) [ not null ]
+	caminho_anexo varchar(255) [ not null ]
+	created_at timestamp [ not null, default: CURRENT_TIMESTAMP ]
+	updated_at timestamp [ not null, default: CURRENT_TIMESTAMP ]
+}
+
+Table usuarios [headercolor: #175e7a] {
+	id varchar(255) [ pk, not null ]
+	email varchar(255) [ not null ]
+	password varchar(255) [ not null ]
+	role role_admin_t [ not null ]
+	created_at timestamp [ not null ]
+	updated_at timestamp [ not null ]
+}
+
+Ref fk_estado_concursos_id_concurso_concursos {
+	estado_concursos.id_concurso > concursos.id_concurso [ delete: cascade, update: no action ]
+}
+
+Ref fk_anexos_id_concurso_concursos {
+	anexos.id_concurso > concursos.id_concurso [ delete: cascade, update: no action ]
+}
+
+Ref fk_anexos_id_estado_estado_concursos {
+	anexos.id_estado > estado_concursos.id_estado [ delete: set null, update: no action ]
+}

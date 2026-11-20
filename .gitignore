@@ -8,4 +8,4 @@ __pycache__/
 .coverage.*
 htmlcov/
 
-comands.txt
+commands.txt
