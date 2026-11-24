@@ -1,15 +1,17 @@
-import os
-import sys
-from pathlib import Path
-
 # Define base de dadso de teste
 # OBS.: Definir antes de todos os imports  para que engine
 # do módulo nunca se conecte ao banco de dados 
 # configurado pelo desenvolvedor durante a execução de testes.
+import os
 os.environ["DB_URL"] = "sqlite+pysqlite:///:memory:"
 os.environ["DEBUG"] = "false"
 
+import sys
+from pathlib import Path
+
+# carrega src para que os imports funcionem corretamente durante a execução de testes
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 
 import pytest
 from fastapi.testclient import TestClient
