@@ -32,6 +32,8 @@ API REST para gerir concursos, os seus estados e anexos. A aplicação foi desen
 
 A API fica disponível em `http://127.0.0.1:8000`. Consulte a documentação interativa em `/docs` ou o esquema OpenAPI em `/openapi.json`.
 
+Os requisitos funcionais e não funcionais estão em [`docs/requisitos.md`](docs/requisitos.md).
+
 ## Endpoints
 
 ### Concursos

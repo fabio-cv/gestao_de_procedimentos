@@ -33,15 +33,6 @@ CREATE TABLE IF NOT EXISTS `anexos` (
 );
 
 
-CREATE TABLE IF NOT EXISTS `usuarios` (
-	`id` VARCHAR(255) NOT NULL,
-	`email` VARCHAR(255) NOT NULL,
-	`password` VARCHAR(255) NOT NULL,
-	`role` ENUM('admin') NOT NULL,
-	`created_at` TIMESTAMP NOT NULL,
-	`updated_at` TIMESTAMP NOT NULL,
-	PRIMARY KEY(`id`)
-);
 
 
 ALTER TABLE `estado_concursos`
