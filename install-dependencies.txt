@@ -1,0 +1,10 @@
+Install all dependencies, execute the following command:
+-> uv sync
+
+.venv folder will be created
+
+If you get an error, try installing uv on your machine:
+-> powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+check the documentation on how to install uv: 
+-> https://docs.astral.sh/uv/getting-started/installation/
